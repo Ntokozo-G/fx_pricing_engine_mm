@@ -364,6 +364,149 @@ export function Dashboard({ data }: { data: EngineData | null }) {
         </div>
       </div>
 
+      {/* Risk Controls & LP Scorecards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Risk Controls */}
+        <div className="bg-[#111827] border border-[#1e293b] rounded-xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-sm font-semibold text-white">Risk Controls</span>
+            {data.risk?.circuitBreakerTripped && (
+              <span className="text-[10px] font-semibold bg-red-500/20 text-red-400 px-2 py-0.5 rounded">
+                CIRCUIT BREAKER TRIPPED
+              </span>
+            )}
+          </div>
+          {data.risk && (
+            <div className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between text-xs mb-1">
+                  <span className="text-slate-400">Daily P&L</span>
+                  <span className={`font-mono tabular-nums ${data.risk.dailyPnl >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                    {fmtZar(toZar(data.risk.dailyPnl))} / {fmtZar(toZar(data.risk.dailyLossLimit))}
+                  </span>
+                </div>
+                <div className="w-full bg-[#1e293b] rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full transition-all duration-500 ${
+                      data.risk.dailyLossLimit !== 0 && Math.abs(data.risk.dailyPnl / data.risk.dailyLossLimit) > 0.8
+                        ? 'bg-red-500' : 'bg-emerald-500'
+                    }`}
+                    style={{ width: `${Math.min(100, data.risk.dailyLossLimit !== 0
+                      ? Math.abs(data.risk.dailyPnl / data.risk.dailyLossLimit) * 100 : 0)}%` }}
+                  />
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center justify-between text-xs mb-1">
+                  <span className="text-slate-400">Gross Notional</span>
+                  <span className="font-mono tabular-nums text-slate-300">
+                    {fmtVol(data.risk.grossNotional)} / {fmtVol(data.risk.maxGrossNotional)}
+                  </span>
+                </div>
+                <div className="w-full bg-[#1e293b] rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full transition-all duration-500 ${
+                      data.risk.maxGrossNotional > 0 && data.risk.grossNotional / data.risk.maxGrossNotional > 0.8
+                        ? 'bg-amber-500' : 'bg-blue-500'
+                    }`}
+                    style={{ width: `${Math.min(100, data.risk.maxGrossNotional > 0
+                      ? (data.risk.grossNotional / data.risk.maxGrossNotional) * 100 : 0)}%` }}
+                  />
+                </div>
+              </div>
+              {Object.keys(data.risk.positionUtilisation).length > 0 && (
+                <div>
+                  <div className="text-xs text-slate-400 mb-2">Position Utilisation</div>
+                  <div className="space-y-1.5">
+                    {Object.entries(data.risk.positionUtilisation).map(([sym, util]) => (
+                      <div key={sym} className="flex items-center gap-2">
+                        <span className="text-[10px] text-slate-500 w-16 shrink-0">{sym}</span>
+                        <div className="flex-1 bg-[#1e293b] rounded-full h-1.5">
+                          <div
+                            className={`h-1.5 rounded-full ${Math.abs(util) > 80 ? 'bg-red-500' : Math.abs(util) > 50 ? 'bg-amber-500' : 'bg-blue-500'}`}
+                            style={{ width: `${Math.min(100, Math.abs(util))}%` }}
+                          />
+                        </div>
+                        <span className="text-[10px] font-mono tabular-nums text-slate-500 w-10 text-right">
+                          {Math.abs(util).toFixed(0)}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {Object.keys(data.risk.clientOrderRates).length > 0 && (
+                <div>
+                  <div className="text-xs text-slate-400 mb-2">Client Order Rates (per min)</div>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(data.risk.clientOrderRates).map(([client, rate]) => (
+                      <div key={client} className="flex items-center gap-1.5 bg-[#1e293b] rounded-lg px-2 py-1">
+                        <span className="text-[10px] text-slate-400">{client}</span>
+                        <span className={`text-[10px] font-mono tabular-nums font-semibold ${
+                          rate > 50 ? 'text-amber-400' : 'text-slate-300'
+                        }`}>{rate}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* LP Scorecards */}
+        <div className="bg-[#111827] border border-[#1e293b] rounded-xl p-5">
+          <div className="text-sm font-semibold text-white mb-4">LP Scorecards</div>
+          {data.lpScores && Object.keys(data.lpScores).length > 0 ? (
+            <div className="space-y-3">
+              {Object.entries(data.lpScores).sort(([,a], [,b]) => b.fillRate - a.fillRate).map(([lp, score], i) => (
+                <div key={lp} className="bg-[#0d1117] border border-[#1e293b] rounded-lg p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: LP_COLORS[i % LP_COLORS.length] }} />
+                      <span className="text-xs font-semibold text-white">{lp}</span>
+                    </div>
+                    <span className={`text-xs font-mono tabular-nums font-semibold ${
+                      score.fillRate >= 0.9 ? 'text-emerald-400' : score.fillRate >= 0.5 ? 'text-amber-400' : 'text-red-400'
+                    }`}>
+                      {(score.fillRate * 100).toFixed(1)}% fill
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3 text-center">
+                    <div>
+                      <div className="text-[10px] text-slate-500">Fills</div>
+                      <div className="text-sm font-mono tabular-nums text-emerald-400">{fmtQty(score.fillCount)}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-500">Rejects</div>
+                      <div className="text-sm font-mono tabular-nums text-red-400">{fmtQty(score.rejectCount)}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-500">Avg Latency</div>
+                      <div className={`text-sm font-mono tabular-nums ${
+                        score.avgLatencyMs < 50 ? 'text-emerald-400' : score.avgLatencyMs < 200 ? 'text-amber-400' : 'text-red-400'
+                      }`}>
+                        {score.avgLatencyMs.toFixed(0)}ms
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-2 w-full bg-[#1e293b] rounded-full h-1.5">
+                    <div
+                      className={`h-1.5 rounded-full ${
+                        score.fillRate >= 0.9 ? 'bg-emerald-500' : score.fillRate >= 0.5 ? 'bg-amber-500' : 'bg-red-500'
+                      }`}
+                      style={{ width: `${score.fillRate * 100}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-xs text-slate-500">No LP activity yet</div>
+          )}
+        </div>
+      </div>
+
       {/* Working Orders */}
       {data.workingOrders && data.workingOrders.length > 0 && (
         <div className="bg-[#111827] border border-[#1e293b] rounded-xl p-5">

@@ -1,0 +1,52 @@
+// No external dependencies: everything builds from the JDK alone.
+subprojects {
+    apply plugin: 'java'
+
+    group = 'com.fixprice'
+    version = '0.1.0'
+
+    java {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.compilerArgs += ['-Xlint:all', '-Xlint:-serial']
+    }
+}
+
+project(':lp-sim')     { dependencies { implementation project(':fix') } }
+project(':engine')     { dependencies { implementation project(':fix') } }
+project(':client-sim') { dependencies { implementation project(':fix') } }
+project(':web')        { dependencies { implementation project(':engine'); implementation project(':fix') } }
+
+project(':demo') {
+    apply plugin: 'application'
+    dependencies {
+        implementation project(':fix')
+        implementation project(':lp-sim')
+        implementation project(':engine')
+        implementation project(':client-sim')
+        implementation project(':web')
+    }
+    application {
+        mainClass = 'com.fixprice.demo.FullLifecycleDemo'
+    }
+
+    // ./gradlew verify   runs unit checks plus a full end-to-end lifecycle run
+    tasks.register('verify', JavaExec) {
+        group = 'verification'
+        description = 'Unit checks for the FIX layer plus an end-to-end trade lifecycle run'
+        classpath = sourceSets.main.runtimeClasspath
+        mainClass = 'com.fixprice.demo.Verify'
+    }
+
+    // ./gradlew web   runs the full demo with a web dashboard on port 8080
+    tasks.register('web', JavaExec) {
+        group = 'application'
+        description = 'Full lifecycle demo with web dashboard'
+        classpath = sourceSets.main.runtimeClasspath
+        mainClass = 'com.fixprice.demo.WebDemo'
+    }
+}

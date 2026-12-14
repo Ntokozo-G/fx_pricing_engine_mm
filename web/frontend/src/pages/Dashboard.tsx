@@ -364,6 +364,74 @@ export function Dashboard({ data }: { data: EngineData | null }) {
         </div>
       </div>
 
+      {/* Working Orders */}
+      {data.workingOrders && data.workingOrders.length > 0 && (
+        <div className="bg-[#111827] border border-[#1e293b] rounded-xl p-5">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold text-white">Working Orders</span>
+              <span className="text-[10px] font-mono bg-[#1e293b] text-slate-400 px-1.5 py-0.5 rounded">
+                {data.workingOrders.length}
+              </span>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-slate-500 border-b border-[#1e293b]">
+                  <th className="text-left py-2 pr-3 font-medium">Order ID</th>
+                  <th className="text-left py-2 pr-3 font-medium">Client</th>
+                  <th className="text-left py-2 pr-3 font-medium">Symbol</th>
+                  <th className="text-left py-2 pr-3 font-medium">Type</th>
+                  <th className="text-left py-2 pr-3 font-medium">Side</th>
+                  <th className="text-right py-2 pr-3 font-medium">Qty</th>
+                  <th className="text-right py-2 pr-3 font-medium">Limit Px</th>
+                  <th className="text-right py-2 pr-3 font-medium">Stop Px</th>
+                  <th className="text-left py-2 pr-3 font-medium">OCO</th>
+                  <th className="text-left py-2 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.workingOrders.map((o) => (
+                  <tr key={o.orderId} className="border-b border-[#1e293b]/50 hover:bg-[#1a2235]">
+                    <td className="py-1.5 pr-3 font-mono tabular-nums text-slate-400">{o.orderId}</td>
+                    <td className="py-1.5 pr-3 text-slate-300">{o.client}</td>
+                    <td className="py-1.5 pr-3 text-slate-300">{o.symbol}</td>
+                    <td className="py-1.5 pr-3">
+                      <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                        o.type === 'LIMIT' ? 'bg-blue-500/20 text-blue-400'
+                          : o.type === 'STOP' ? 'bg-amber-500/20 text-amber-400'
+                          : 'bg-purple-500/20 text-purple-400'
+                      }`}>
+                        {o.type.replace('_', '-')}
+                      </span>
+                    </td>
+                    <td className={`py-1.5 pr-3 font-semibold ${o.side === 'BUY' ? 'text-emerald-400' : 'text-red-400'}`}>
+                      {o.side}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-slate-300">{fmtQty(o.qty)}</td>
+                    <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-slate-300">
+                      {o.limitPrice > 0 ? fmtPx(o.limitPrice, o.symbol) : '-'}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-slate-300">
+                      {o.stopPrice > 0 ? fmtPx(o.stopPrice, o.symbol) : '-'}
+                    </td>
+                    <td className="py-1.5 pr-3 font-mono text-slate-500 text-[10px]">
+                      {o.ocoId || '-'}
+                    </td>
+                    <td className="py-1.5">
+                      <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-cyan-500/20 text-cyan-400">
+                        {o.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Recent Trades */}
       <div className="bg-[#111827] border border-[#1e293b] rounded-xl p-5">
         <div className="text-sm font-semibold text-white mb-3">Recent Trades</div>

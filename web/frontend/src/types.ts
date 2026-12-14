@@ -77,6 +77,20 @@ export interface RiskSnapshot {
   clientOrderRates: Record<string, number>
 }
 
+export interface WorkingOrder {
+  orderId: string
+  clOrdId: string
+  client: string
+  symbol: string
+  side: 'BUY' | 'SELL'
+  qty: number
+  limitPrice: number
+  stopPrice: number
+  type: 'LIMIT' | 'STOP' | 'STOP_LIMIT'
+  status: 'NEW' | 'WORKING' | 'FILLED' | 'CANCELLED' | 'EXPIRED'
+  ocoId: string | null
+}
+
 export interface EngineData {
   positions: Record<string, Position>
   stats: Stats
@@ -89,4 +103,5 @@ export interface EngineData {
   lpScores: Record<string, LpScore>
   risk: RiskSnapshot
   volatility: Record<string, number>
+  workingOrders: WorkingOrder[]
 }

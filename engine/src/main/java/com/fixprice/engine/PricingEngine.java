@@ -89,6 +89,7 @@ public final class PricingEngine implements AutoCloseable {
         lps.start();
         clients.start();
         loop.every(config.publishMillis(), clients::publishAll);
+        loop.every(100, clients::checkWorkingOrders);
         loop.every(250, hedger::checkAll);
         loop.every(1000, this::checkRisk);
         loop.every(500, this::updateVolatility);
@@ -121,6 +122,10 @@ public final class PricingEngine implements AutoCloseable {
 
     public Map<String, SmartOrderRouter.LpScore> lpScoreSnapshot() {
         return loop.call(() -> hedger.router().lpScores());
+    }
+
+    public List<WorkingOrder> workingOrdersSnapshot() {
+        return loop.call(() -> clients.orderBook().snapshot());
     }
 
     private final java.util.concurrent.ConcurrentLinkedQueue<java.util.function.Consumer<Trade>> tradeListeners = new java.util.concurrent.ConcurrentLinkedQueue<>();

@@ -13,6 +13,7 @@ import com.fixprice.fix.UtcClock;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -41,6 +42,7 @@ public final class SimulatedClient implements FixApplication, AutoCloseable {
     private final long tradeEveryMillis;
     private final double[] sizes;
     private final AtomicLong clOrdSeq = new AtomicLong();
+    private final Set<String> workingClOrdIds = ConcurrentHashMap.newKeySet();
 
     public final AtomicLong quotesReceived = new AtomicLong();
     public final AtomicLong ordersSent = new AtomicLong();
@@ -104,21 +106,29 @@ public final class SimulatedClient implements FixApplication, AutoCloseable {
                 quotesReceived.incrementAndGet();
             }
             case MsgType.EXECUTION_REPORT -> {
-                if ("2".equals(m.get(Tags.ORD_STATUS))) {
+                String ordStatus = m.get(Tags.ORD_STATUS);
+                if ("2".equals(ordStatus)) {
                     fills.incrementAndGet();
                     double q = m.getDouble(Tags.LAST_QTY, 0);
                     double signed = Tags.SIDE_BUY.equals(m.get(Tags.SIDE)) ? q : -q;
                     position.merge(m.get(Tags.SYMBOL), signed, Double::sum);
+                } else if ("0".equals(ordStatus)) {
+                    Log.debug(clientId, "order " + m.get(Tags.CL_ORD_ID) + " acknowledged (working)");
+                    workingClOrdIds.add(m.get(Tags.CL_ORD_ID));
+                } else if ("4".equals(ordStatus)) {
+                    workingClOrdIds.remove(m.get(Tags.CL_ORD_ID));
+                    Log.debug(clientId, "order " + m.get(Tags.CL_ORD_ID) + " cancelled");
                 } else {
                     rejects.incrementAndGet();
                     Log.debug(clientId, "order " + m.get(Tags.CL_ORD_ID) + " rejected: " + m.get(Tags.TEXT));
                 }
             }
+            case MsgType.ORDER_CANCEL_REJECT ->
+                    Log.debug(clientId, "cancel rejected: " + m.get(Tags.TEXT));
             default -> {}
         }
     }
 
-    /** Send a limit order at the price currently shown. Returns false if there is no price. */
     public boolean trade(String symbol, boolean buy, double qty) {
         Quote q = quotes.get(symbol);
         FixConnection c = initiator.connection();
@@ -138,6 +148,64 @@ public final class SimulatedClient implements FixApplication, AutoCloseable {
         return ok;
     }
 
+    private boolean sendGtcLimit(String symbol, boolean buy, double qty) {
+        Quote q = quotes.get(symbol);
+        FixConnection c = initiator.connection();
+        if (q == null || c == null) return false;
+        Instrument inst = instruments.get(symbol);
+        double pips;
+        synchronized (random) { pips = 1 + random.nextInt(3); }
+        double offset = pips * inst.pipSize();
+        double px = buy ? q.ask() - offset : q.bid() + offset;
+        FixMessage order = FixMessage.of(MsgType.NEW_ORDER_SINGLE)
+                .add(Tags.CL_ORD_ID, clientId + "-" + clOrdSeq.incrementAndGet())
+                .add(Tags.SYMBOL, symbol)
+                .add(Tags.SIDE, buy ? Tags.SIDE_BUY : Tags.SIDE_SELL)
+                .add(Tags.ORDER_QTY, (long) qty)
+                .add(Tags.ORD_TYPE, 2)
+                .add(Tags.PRICE, inst.format(px))
+                .add(Tags.TIME_IN_FORCE, 1)
+                .add(Tags.TRANSACT_TIME, UtcClock.now());
+        boolean ok = c.send(order);
+        if (ok) ordersSent.incrementAndGet();
+        return ok;
+    }
+
+    private boolean sendStop(String symbol, boolean buy, double qty) {
+        Quote q = quotes.get(symbol);
+        FixConnection c = initiator.connection();
+        if (q == null || c == null) return false;
+        Instrument inst = instruments.get(symbol);
+        double pips;
+        synchronized (random) { pips = 2 + random.nextInt(5); }
+        double offset = pips * inst.pipSize();
+        double stopPx = buy ? q.ask() + offset : q.bid() - offset;
+        FixMessage order = FixMessage.of(MsgType.NEW_ORDER_SINGLE)
+                .add(Tags.CL_ORD_ID, clientId + "-" + clOrdSeq.incrementAndGet())
+                .add(Tags.SYMBOL, symbol)
+                .add(Tags.SIDE, buy ? Tags.SIDE_BUY : Tags.SIDE_SELL)
+                .add(Tags.ORDER_QTY, (long) qty)
+                .add(Tags.ORD_TYPE, 3)
+                .add(Tags.STOP_PX, inst.format(stopPx))
+                .add(Tags.TIME_IN_FORCE, 1)
+                .add(Tags.TRANSACT_TIME, UtcClock.now());
+        boolean ok = c.send(order);
+        if (ok) ordersSent.incrementAndGet();
+        return ok;
+    }
+
+    private void maybeCancelWorking() {
+        if (workingClOrdIds.isEmpty()) return;
+        FixConnection c = initiator.connection();
+        if (c == null) return;
+        String toCancel = workingClOrdIds.iterator().next();
+        FixMessage cancel = FixMessage.of(MsgType.ORDER_CANCEL_REQUEST)
+                .add(Tags.ORIG_CL_ORD_ID, toCancel)
+                .add(Tags.CL_ORD_ID, clientId + "-CXL-" + clOrdSeq.incrementAndGet())
+                .add(Tags.TRANSACT_TIME, UtcClock.now());
+        c.send(cancel);
+    }
+
     private void maybeTrade() {
         try {
             if (!initiator.isLoggedOn() || quotes.isEmpty()) return;
@@ -145,12 +213,22 @@ public final class SimulatedClient implements FixApplication, AutoCloseable {
             String symbol;
             boolean buy;
             double qty;
+            double dice;
             synchronized (random) {
                 symbol = symbols.get(random.nextInt(symbols.size()));
                 buy = random.nextBoolean();
                 qty = sizes[random.nextInt(sizes.length)];
+                dice = random.nextDouble();
             }
-            trade(symbol, buy, qty);
+            if (dice < 0.05) {
+                sendStop(symbol, buy, qty);
+            } else if (dice < 0.20) {
+                sendGtcLimit(symbol, buy, qty);
+            } else if (dice < 0.25 && !workingClOrdIds.isEmpty()) {
+                maybeCancelWorking();
+            } else {
+                trade(symbol, buy, qty);
+            }
         } catch (RuntimeException e) {
             Log.warn(clientId, "trade failed: " + e);
         }

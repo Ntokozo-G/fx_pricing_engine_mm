@@ -44,6 +44,7 @@ public final class Tags {
     // Orders and executions
     public static final int CL_ORD_ID = 11;
     public static final int ORDER_ID = 37;
+    public static final int ORIG_CL_ORD_ID = 41;
     public static final int EXEC_ID = 17;
     public static final int EXEC_TYPE = 150;
     public static final int ORD_STATUS = 39;
@@ -51,6 +52,7 @@ public final class Tags {
     public static final int ORDER_QTY = 38;
     public static final int ORD_TYPE = 40;
     public static final int PRICE = 44;
+    public static final int STOP_PX = 99;
     public static final int TIME_IN_FORCE = 59;
     public static final int TRANSACT_TIME = 60;
     public static final int LAST_QTY = 32;
@@ -59,6 +61,8 @@ public final class Tags {
     public static final int LEAVES_QTY = 151;
     public static final int AVG_PX = 6;
     public static final int ORD_REJ_REASON = 103;
+    public static final int CXL_REJ_RESPONSE_TO = 434;
+    public static final int CL_ORD_LINK_ID = 583;
 
     /** MsgType (35) values. */
     public static final class MsgType {
@@ -70,8 +74,11 @@ public final class Tags {
         public static final String SEQUENCE_RESET = "4";
         public static final String LOGOUT = "5";
         public static final String EXECUTION_REPORT = "8";
+        public static final String ORDER_CANCEL_REJECT = "9";
         public static final String LOGON = "A";
         public static final String NEW_ORDER_SINGLE = "D";
+        public static final String ORDER_CANCEL_REQUEST = "F";
+        public static final String ORDER_STATUS_REQUEST = "H";
         public static final String MARKET_DATA_REQUEST = "V";
         public static final String MARKET_DATA_SNAPSHOT = "W";
         public static final String MARKET_DATA_REQUEST_REJECT = "Y";

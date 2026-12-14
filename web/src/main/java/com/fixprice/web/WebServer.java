@@ -4,6 +4,7 @@ import com.fixprice.engine.PricingEngine;
 import com.fixprice.engine.RiskManager;
 import com.fixprice.engine.SmartOrderRouter;
 import com.fixprice.engine.Trade;
+import com.fixprice.engine.WorkingOrder;
 import com.fixprice.fix.FixMessageLog;
 import com.fixprice.fix.Log;
 import com.sun.net.httpserver.HttpExchange;
@@ -309,6 +310,26 @@ public final class WebServer implements AutoCloseable {
             j.append('"').append(e.getKey()).append("\":").append(String.format(java.util.Locale.US, "%.4f", e.getValue()));
         }
         j.append('}');
+
+        List<WorkingOrder> workingOrders = engine.workingOrdersSnapshot();
+        j.append(",\"workingOrders\":[");
+        for (int i = 0; i < workingOrders.size(); i++) {
+            if (i > 0) j.append(',');
+            WorkingOrder wo = workingOrders.get(i);
+            j.append("{\"orderId\":\"").append(esc(wo.orderId)).append('"');
+            j.append(",\"clOrdId\":\"").append(esc(wo.clOrdId)).append('"');
+            j.append(",\"client\":\"").append(esc(wo.client)).append('"');
+            j.append(",\"symbol\":\"").append(esc(wo.symbol)).append('"');
+            j.append(",\"side\":\"").append(wo.clientBuys ? "BUY" : "SELL").append('"');
+            j.append(",\"qty\":").append(fmt(wo.qty));
+            j.append(",\"limitPrice\":").append(Double.isNaN(wo.limitPrice) ? "0" : fmtPx(wo.limitPrice));
+            j.append(",\"stopPrice\":").append(Double.isNaN(wo.stopPrice) ? "0" : fmtPx(wo.stopPrice));
+            j.append(",\"type\":\"").append(wo.type.name()).append('"');
+            j.append(",\"status\":\"").append(wo.status.name()).append('"');
+            j.append(",\"ocoId\":").append(wo.ocoId != null ? "\"" + esc(wo.ocoId) + "\"" : "null");
+            j.append('}');
+        }
+        j.append(']');
 
         j.append('}');
         return j.toString();
